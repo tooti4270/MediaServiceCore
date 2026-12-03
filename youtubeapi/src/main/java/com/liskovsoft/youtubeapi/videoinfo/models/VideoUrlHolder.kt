@@ -33,6 +33,24 @@ internal class VideoUrlHolder(private var url: String? = null,
     private var canonicalFor: String? = null
     private var canonical = false
 
+    /**
+     * NEWTUBE(live-sabr-phase2): upstream's clear(), extended to this fork's extra cached state
+     * (the printed query text and the canonical-query markers): without resetting those, a
+     * cleared holder would keep printing the refused url's query.
+     */
+    fun clear() {
+        url = null
+        cipher = null
+        signatureCipher = null
+        urlQuery = null
+        extractedSParam = null
+        realSignature = null
+        urlQueryText = null
+        queryVirtual = false
+        canonicalFor = null
+        canonical = false
+    }
+
     fun getUrl(): String? {
         parseCipher()
 

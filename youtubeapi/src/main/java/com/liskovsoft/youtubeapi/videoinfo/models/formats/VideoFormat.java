@@ -329,6 +329,16 @@ public class VideoFormat {
     }
 
     /**
+     * Its URL was refused (see FormatUrlRefusedException): the format is the SABR URL's, as when the answer has no URLs (see isBroken)
+     */
+    public void clearUrl() {
+        mUrl = null;
+        mCipher = null;
+        mSignatureCipher = null;
+        getUrlHolder().clear();
+    }
+
+    /**
      * TODO: to be removed. Temp SABR fix
      */
     public boolean isBroken() {
