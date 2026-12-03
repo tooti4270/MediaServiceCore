@@ -26,7 +26,16 @@ internal enum class PoTokenUse {
     MEDIA_URL
 }
 
-internal enum class PoTokenSource { WEB_CONTENT, WEB_SESSION, NONE }
+internal enum class PoTokenSource {
+    WEB_CONTENT, WEB_SESSION,
+    /**
+     * NEWTUBE(live-pot-phase1): the living room (TV) session token of TvPoTokenProvider. It is
+     * the TV platform's OWN attestation (minted from tv_config's challenge, bound to the living
+     * room token id), so unlike a Web token it may be presented for both uses of a TV client.
+     */
+    TV_SESSION,
+    NONE
+}
 
 /**
  * Pure client x purpose -> token-source decision. Deliberately a top-level function rather than a
@@ -59,6 +68,10 @@ internal fun selectPoTokenSource(
     // another visitor could only get it refused.
     TokenPolicy.WEB ->
         if (hasVideoId) PoTokenSource.WEB_CONTENT else PoTokenSource.WEB_SESSION
+    // NEWTUBE(live-pot-phase1): the TV token is session-bound (to the living room id), so the
+    // videoId and the use do not change the answer: the same token attests the /player request
+    // and rides the client's media/manifest URLs, as upstream's gate hands it out.
+    TokenPolicy.TV -> PoTokenSource.TV_SESSION
     TokenPolicy.PLAYER_REQUEST_OPT_IN ->
         if (use == PoTokenUse.PLAYER_REQUEST && playerPotEnabled && hasVideoId) PoTokenSource.WEB_CONTENT
         else PoTokenSource.NONE

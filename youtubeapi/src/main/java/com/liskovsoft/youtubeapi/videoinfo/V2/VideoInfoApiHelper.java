@@ -103,6 +103,11 @@ public class VideoInfoApiHelper {
                 .setVideoId(videoId)
                 .setClickTrackingParams(clickTrackingParams)
                 .setPoToken(poToken)
+                // NEWTUBE(live-pot-phase1): the id the TV token above is bound to; null for
+                // every other client, which leaves its request bytes unchanged. The token was
+                // asked for in getVideoInfoRequest, before this builder runs, so the provider's
+                // stored id is already populated (PoTokenGate.getLivingRoomPoTokenId).
+                .setLivingRoomPoTokenId(PoTokenGate.getLivingRoomPoTokenId(client))
                 .setVisitorData(visitorData)
                 .setEncryptedHostFlags(encryptedHostFlags)
                 .setReadAheadPlayerData(readAhead != null ? readAhead.clientPlaybackNonce : null,

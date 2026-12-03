@@ -181,6 +181,13 @@ internal enum class AppClient(
     val isPlayerPotSupported by lazy { Helpers.equalsAny(this, ANDROID_VR) }
     val isWebPotRequired by lazy { Helpers.equalsAny(this, WEB, MWEB, WEB_EMBED, WEB_SAFARI, INITIAL, GEO) }
     /**
+     * NEWTUBE(live-pot-phase1): clients attested by the living room (TV) BotGuard session of
+     * TvPoTokenProvider - upstream's pair (TV and its Samsung variant); the fork's Samsung
+     * variant is TV_TIZEN. The token is minted from tv_config's own request key and bound to
+     * the living room token id, never to a video. See PoTokenGate's TV branch.
+     */
+    val isTvPotRequired by lazy { Helpers.equalsAny(this, TV, TV_TIZEN) }
+    /**
      * Clients whose `serverAbrStreamingUrl` actually serves media, measured rather than assumed.
      *
      * Off-device probe of 2026-09-08 (one video, one anonymous session, one IP, no PO token of any

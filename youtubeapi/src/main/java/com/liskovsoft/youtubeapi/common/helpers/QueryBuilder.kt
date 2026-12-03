@@ -41,6 +41,7 @@ internal class QueryBuilder(private val client: AppClient) {
     private var panelId: String? = null
     private var params: String? = null
     private var poToken: String? = null
+    private var livingRoomPoTokenId: String? = null
     private var encryptedHostFlags: String? = null
     private var signatureTimestamp: Int? = null
     private var readAheadTimestamp: String? = null
@@ -56,6 +57,12 @@ internal class QueryBuilder(private val client: AppClient) {
     fun setPlaylistId(playlistId: String?) = apply { this.playlistId = playlistId }
     fun setPlaylistIndex(playlistIndex: Int?) = apply { this.playlistIndex = playlistIndex }
     fun setPoToken(poToken: String?) = apply { this.poToken = poToken }
+    /**
+     * NEWTUBE(live-pot-phase1): tvAppInfo.livingRoomPoTokenId, the id the TV client's PO token
+     * is bound to (upstream QueryBuilder). Emitted for Player requests only, and only when set,
+     * so every other client's request bytes are unchanged.
+     */
+    fun setLivingRoomPoTokenId(poTokenId: String?) = apply { livingRoomPoTokenId = poTokenId }
     fun setClientPlaybackNonce(cpn: String?) = apply { this.cpn = cpn }
     fun setSignatureTimestamp(timestamp: Int?) = apply { signatureTimestamp = timestamp }
     fun setClickTrackingParams(params: String?) = apply { clickTrackingParams = params }
@@ -176,6 +183,9 @@ internal class QueryBuilder(private val client: AppClient) {
             """
             else ""
         val postVars = client.postData ?: ""
+        val tvAppInfoVar = if (type == PostDataType.Player)
+                livingRoomPoTokenId?.let { """ "tvAppInfo": { "livingRoomPoTokenId": "$it" }, """ } ?: ""
+            else ""
         val postBrowseVars = if (requireNotNull(type) == PostDataType.Browse)
                 client.postDataBrowse ?: ""
             else ""
@@ -190,6 +200,7 @@ internal class QueryBuilder(private val client: AppClient) {
                 $clientVars
                 $browserVars
                 $postVars
+                $tvAppInfoVar
                 $postBrowseVars
                 $regionVars
                 $visitorVar

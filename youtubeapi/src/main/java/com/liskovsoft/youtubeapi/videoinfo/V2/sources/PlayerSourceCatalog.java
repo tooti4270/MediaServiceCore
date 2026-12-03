@@ -43,9 +43,12 @@ public final class PlayerSourceCatalog {
     private static final List<PlayerSource> ALL = new ArrayList<>();
 
     static {
-        // The TV family: the app visitor, no token, supportXhr false.
-        add(AppClient.TV, APP_VISITOR, NONE, PlayerSource.Xhr.FALSE, PLAYER, SPECULATIVE,
-                "TVHTML5 7.x; the signed-in account client (Cobalt sts suffix, QueryBuilderTimestampTest)");
+        // The TV family: the app visitor, supportXhr false. NEWTUBE(live-pot-phase1): TV and
+        // TV_TIZEN now carry the living room token (TokenPolicy.TV, TvPoTokenProvider) - the
+        // subsystem upstream attests exactly this family with; the rest of the family stays NONE.
+        add(AppClient.TV, APP_VISITOR, PlayerSource.TokenPolicy.TV, PlayerSource.Xhr.FALSE, PLAYER, SPECULATIVE,
+                "TVHTML5 7.x; the signed-in account client (Cobalt sts suffix, QueryBuilderTimestampTest); "
+                        + "living room token since live-pot-phase1");
         add(AppClient.TV_LEGACY, APP_VISITOR, NONE, PlayerSource.Xhr.FALSE, PLAYER, SPECULATIVE,
                 "same /player as TV; phone-skipped (not in PhoneSourcePlanner)");
         add(AppClient.TV_EMBED, APP_VISITOR, NONE, PlayerSource.Xhr.FALSE, PLAYER, SPECULATIVE,
@@ -56,9 +59,9 @@ public final class PlayerSourceCatalog {
                 "not in the ring; no X-Youtube-Client-Name header");
         add(AppClient.TV_DOWNGRADED, APP_VISITOR, NONE, PlayerSource.Xhr.FALSE, PLAYER, SPECULATIVE,
                 "TVHTML5 5.x; the signed-in head; its old-Cobalt shape drew bot walls first (netbench)");
-        add(AppClient.TV_TIZEN, APP_VISITOR, NONE, PlayerSource.Xhr.FALSE, PLAYER, SPECULATIVE,
+        add(AppClient.TV_TIZEN, APP_VISITOR, PlayerSource.TokenPolicy.TV, PlayerSource.Xhr.FALSE, PLAYER, SPECULATIVE,
                 "the account route; anonymous it plays made-for-kids videos (netbench 2026-09-28, "
-                        + "Pixel LTE first frame 1.0 s)");
+                        + "Pixel LTE first frame 1.0 s); living room token since live-pot-phase1");
 
         // The web family: the web session's visitor and token.
         add(AppClient.WEB, WEB_SESSION, PlayerSource.TokenPolicy.WEB, PlayerSource.Xhr.TRUE, PLAYER, WEB_POT,

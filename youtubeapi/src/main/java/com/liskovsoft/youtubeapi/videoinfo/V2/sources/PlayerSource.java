@@ -35,6 +35,13 @@ public final class PlayerSource {
     public enum TokenPolicy {
         /** A web token: bound to the video when there is one, else the session token. */
         WEB,
+        /**
+         * NEWTUBE(live-pot-phase1): the living room (TV) token: minted by TvPoTokenProvider from
+         * tv_config's own BotGuard challenge and bound to the living room token id (a session
+         * token, never to a video). Unlike a web token it MAY ride this client's media URLs -
+         * it is this platform's own attestation, not a cross-platform one.
+         */
+        TV,
         /** None on media URLs; a video-bound web token in the /player body only when opted in. */
         PLAYER_REQUEST_OPT_IN,
         NONE

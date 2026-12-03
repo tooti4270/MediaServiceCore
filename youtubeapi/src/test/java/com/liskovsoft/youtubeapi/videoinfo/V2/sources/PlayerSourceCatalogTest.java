@@ -31,7 +31,7 @@ public class PlayerSourceCatalogTest {
     private static final Map<AppClient, String> EXPECTED = new LinkedHashMap<>();
 
     static {
-        EXPECTED.put(AppClient.TV, "APP_VISITOR NONE FALSE PLAYER SPECULATIVE");
+        EXPECTED.put(AppClient.TV, "APP_VISITOR TV FALSE PLAYER SPECULATIVE");
         EXPECTED.put(AppClient.TV_LEGACY, "APP_VISITOR NONE FALSE PLAYER SPECULATIVE");
         EXPECTED.put(AppClient.TV_EMBED, "APP_VISITOR NONE FALSE PLAYER SPECULATIVE");
         EXPECTED.put(AppClient.TV_SIMPLY, "APP_VISITOR NONE FALSE PLAYER SPECULATIVE");
@@ -51,7 +51,7 @@ public class PlayerSourceCatalogTest {
         EXPECTED.put(AppClient.INITIAL, "WEB_SESSION WEB TRUE WATCH_PAGE WEB_POT");
         EXPECTED.put(AppClient.GEO, "WEB_SESSION WEB TRUE PLAYER WEB_POT");
         EXPECTED.put(AppClient.VISIONOS, "WEB_SESSION NONE TRUE PLAYER SPECULATIVE");
-        EXPECTED.put(AppClient.TV_TIZEN, "APP_VISITOR NONE FALSE PLAYER SPECULATIVE");
+        EXPECTED.put(AppClient.TV_TIZEN, "APP_VISITOR TV FALSE PLAYER SPECULATIVE");
     }
 
     @Test
@@ -123,6 +123,11 @@ public class PlayerSourceCatalogTest {
             boolean playerPotEnabled) {
         if (client == AppClient.WEB_EMBED) {
             return PoTokenSource.NONE;
+        }
+        // NEWTUBE(live-pot-phase1): the TV policy, added with the living room token port. Before
+        // it, TV and TV_TIZEN fell through to NONE like the rest of the TV family.
+        if (client.isTvPotRequired()) {
+            return PoTokenSource.TV_SESSION;
         }
         if (client.isWebPotRequired()) {
             return hasVideoId ? PoTokenSource.WEB_CONTENT : PoTokenSource.WEB_SESSION;

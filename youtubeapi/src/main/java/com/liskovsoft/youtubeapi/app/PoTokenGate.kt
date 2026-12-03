@@ -4,6 +4,7 @@ import com.liskovsoft.sharedutils.mylogger.Log
 import com.liskovsoft.youtubeapi.app.potoken.PoTokenService
 import com.liskovsoft.youtubeapi.app.potokencloud.PoTokenCloudService
 import com.liskovsoft.youtubeapi.app.potokennp2.PoTokenProviderImpl
+import com.liskovsoft.youtubeapi.app.potokennp2.TvPoTokenProvider
 import com.liskovsoft.youtubeapi.app.potokennp2.core.PoTokenResult
 import com.liskovsoft.youtubeapi.app.potokennp2.misc.selectFactory
 import com.liskovsoft.youtubeapi.common.helpers.AppClient
@@ -45,6 +46,15 @@ internal object PoTokenGate {
     private var mWebPoTokenCreatedAtMs: Long = -1
     @Volatile
     private var mCacheResetTimeMs: Long = -1
+    /**
+     * NEWTUBE(live-pot-phase1): the living room (TV) token slot, upstream's gate shape. Unlike
+     * the Web slot it is not video-keyed: the TV token is a session token bound to the living
+     * room id (see TvPoTokenProvider), so one slot serves every video until it expires.
+     */
+    @Volatile
+    private var mTvPoToken: PoTokenResult? = null
+    @Volatile
+    private var mTvCacheResetTimeMs: Long = -1
     @Volatile
     private var mVisitorRotationAllowedAtMs: Long = -1
     /**
@@ -94,6 +104,30 @@ internal object PoTokenGate {
         return mWebPoToken?.playerRequestPoToken
     }
 
+    /**
+     * NEWTUBE(live-pot-phase1): the living room (TV) client uses its own BotGuard config
+     * (request key and challenge from tv_config), via TvPoTokenProvider - ported from upstream's
+     * gate. The TV poToken is a session one (not bound to the video id), so the player-request
+     * and the streaming token are the same string.
+     */
+    private fun getTvPoToken(): String? {
+        if (mTvPoToken == null || TvPoTokenProvider.isPotExpired()) {
+            mTvPoToken = TvPoTokenProvider.getPoToken()
+        }
+
+        return mTvPoToken?.playerRequestPoToken
+    }
+
+    /**
+     * NEWTUBE(live-pot-phase1): should be passed to the TV client's player request as
+     * tvAppInfo.livingRoomPoTokenId (QueryBuilder). Reads the provider's stored id only - it
+     * never mints; the id is populated by the [getTvPoToken] call the same request makes first
+     * (VideoInfoApiHelper asks for the token before it builds the query).
+     */
+    @JvmStatic
+    fun getLivingRoomPoTokenId(client: AppClient): String? =
+        if (client.isTvPotRequired) TvPoTokenProvider.livingRoomPoTokenId else null
+
     private fun getWebSessionPoToken(): String? {
         return if (PoTokenProviderImpl.isWebPotSupported) {
             if (mWebPoToken == null) {
@@ -115,7 +149,8 @@ internal object PoTokenGate {
     }
 
     /**
-     * Token for a googlevideo MEDIA URL. Web family only - see [selectPoTokenSource].
+     * Token for a googlevideo MEDIA URL. Web family and the TV client's own living room token
+     * only - see [selectPoTokenSource].
      */
     @JvmStatic
     @JvmOverloads
@@ -154,6 +189,7 @@ internal object PoTokenGate {
         when (selectPoTokenSource(client, videoId != null, use, mPlayerPotEnabled)) {
             PoTokenSource.WEB_CONTENT -> getWebContentPoToken(videoId!!)
             PoTokenSource.WEB_SESSION -> getWebSessionPoToken()
+            PoTokenSource.TV_SESSION -> getTvPoToken()
             PoTokenSource.NONE -> null
         }
 
@@ -183,6 +219,9 @@ internal object PoTokenGate {
     fun getVisitorData(client: AppClient): String? {
         return when {
             client.isWebPotRequired -> getWebVisitorData()
+            // NEWTUBE(live-pot-phase1): the visitor of the /tv page the TV token was minted
+            // against (upstream's gate branch). Null until the first TV mint.
+            client.isTvPotRequired -> mTvPoToken?.visitorData
             else -> null
         }
     }
@@ -238,6 +277,7 @@ internal object PoTokenGate {
                 false
             }
             client.isWebPotRequired -> resetWebCache()
+            client.isTvPotRequired -> resetTvCache()
             else -> false
         }
     }
@@ -245,6 +285,7 @@ internal object PoTokenGate {
     @JvmStatic
     fun resetCache() {
         resetWebCache()
+        resetTvCache()
     }
 
     /**
@@ -343,6 +384,20 @@ internal object PoTokenGate {
         mWebPoToken = null
         mWebPoTokenCreatedAtMs = -1
         PoTokenProviderImpl.resetCache()
+        return true
+    }
+
+    /** NEWTUBE(live-pot-phase1): the TV slot's reset, throttled like [resetWebCache]'s. */
+    private fun resetTvCache(): Boolean {
+        val currentTimeMs = System.currentTimeMillis()
+        if (currentTimeMs < mTvCacheResetTimeMs)
+            return false
+
+        mTvPoToken = null
+        TvPoTokenProvider.reset()
+
+        mTvCacheResetTimeMs = currentTimeMs + 60_000
+
         return true
     }
 

@@ -15,9 +15,16 @@ class PoTokenSelectionTest {
         AppClient.MWEB, AppClient.INITIAL, AppClient.GEO
     )
 
-    /** Non-Web clients that must never be handed a Web-minted token, for any use. */
+    /**
+     * Non-Web clients that must never be handed a Web-minted token, for any use.
+     *
+     * NEWTUBE(live-pot-phase1): TV is no longer in this list - TV and TV_TIZEN now resolve to
+     * their own living room token instead (see tvClientsGetTheirOwnSessionToken). The invariant
+     * this list guards is unchanged: none of these clients may receive a WEB token; the TV
+     * clients receive a TV-platform token, minted from tv_config's own challenge.
+     */
     private val foreignPlatformClients = listOf(
-        AppClient.TV, AppClient.TV_DOWNGRADED, AppClient.TV_EMBED, AppClient.TV_SIMPLY,
+        AppClient.TV_DOWNGRADED, AppClient.TV_EMBED, AppClient.TV_SIMPLY,
         AppClient.IOS, AppClient.ANDROID, AppClient.ANDROID_REEL, AppClient.VISIONOS
     )
 
@@ -128,6 +135,29 @@ class PoTokenSelectionTest {
                         PoTokenSource.NONE,
                         select(client, use, hasVideoId = hasVideoId)
                     )
+                }
+            }
+        }
+    }
+
+    /**
+     * NEWTUBE(live-pot-phase1): TV and TV_TIZEN - the fork's account route among them - carry
+     * the living room token for both uses. It is session-bound (to the living room id), so a
+     * videoId changes nothing, and the player-pot switch does not gate it: it is the TV
+     * platform's own attestation, not a Web token presented cross-platform.
+     */
+    @Test
+    fun tvClientsGetTheirOwnSessionToken() {
+        for (client in listOf(AppClient.TV, AppClient.TV_TIZEN)) {
+            for (use in PoTokenUse.values()) {
+                for (hasVideoId in listOf(true, false)) {
+                    for (enabled in listOf(true, false)) {
+                        assertEquals(
+                            "$client/$use/hasVideoId=$hasVideoId/enabled=$enabled",
+                            PoTokenSource.TV_SESSION,
+                            select(client, use, hasVideoId = hasVideoId, enabled = enabled)
+                        )
+                    }
                 }
             }
         }
