@@ -12,44 +12,45 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * NEWTUBE(pot-wv4): PoTokenWebView stays the generator unless the phone's debug switch
- * (debug.arc.pot_gen=v4) asks for PoTokenWebView4. Pure: the factories are companion objects, and
- * nothing here builds a WebView.
+ * NEWTUBE(pot-wv4): PoTokenWebView4 is the generator by default since NEWTUBE(live-pot-phase1);
+ * the phone's debug switch (debug.arc.pot_gen=legacy) can still ask for the legacy PoTokenWebView
+ * for an A/B comparison. Pure: the factories are companion objects, and nothing here builds a
+ * WebView.
  */
 class PoTokenGeneratorSwitchTest {
     @After
     fun restoreDefault() {
-        PoTokenGeneratorSwitch.select(PoTokenGeneratorSwitch.LEGACY)
+        PoTokenGeneratorSwitch.select(PoTokenGeneratorSwitch.V4)
     }
 
     @Test
-    fun theDefaultIsTheCurrentGenerator() {
-        assertEquals(PoTokenGeneratorSwitch.LEGACY, PoTokenGeneratorSwitch.getSelected())
-        assertSame(PoTokenWebView, selectFactory())
-    }
-
-    @Test
-    fun v4SelectsTheHomepageGeneratorAndReachesTheProvider() {
-        assertTrue(PoTokenGeneratorSwitch.select("v4"))
-
+    fun theDefaultIsTheHomepageGenerator() {
+        assertEquals(PoTokenGeneratorSwitch.V4, PoTokenGeneratorSwitch.getSelected())
         assertSame(PoTokenWebView4, selectFactory())
+    }
+
+    @Test
+    fun legacySelectsTheWaaCreateGeneratorAndReachesTheProvider() {
+        assertTrue(PoTokenGeneratorSwitch.select("legacy"))
+
+        assertSame(PoTokenWebView, selectFactory())
         // PoTokenGate may have been initialized before the switch was read: the provider's factory
         // is what the next generator build uses.
-        assertSame(PoTokenWebView4, PoTokenProviderImpl.poTokenFactory)
-
-        assertTrue(PoTokenGeneratorSwitch.select(PoTokenGeneratorSwitch.LEGACY))
         assertSame(PoTokenWebView, PoTokenProviderImpl.poTokenFactory)
+
+        assertTrue(PoTokenGeneratorSwitch.select(PoTokenGeneratorSwitch.V4))
+        assertSame(PoTokenWebView4, PoTokenProviderImpl.poTokenFactory)
     }
 
     @Test
     fun unknownNamesLeaveTheSelectionAlone() {
         for (name in listOf(null, "", "4", "1", "webview4", "none")) {
             assertFalse("name: $name", PoTokenGeneratorSwitch.select(name))
-            assertSame(PoTokenWebView, selectFactory())
+            assertSame(PoTokenWebView4, selectFactory())
         }
 
         // setprop values are trimmed and case-insensitive
-        assertTrue(PoTokenGeneratorSwitch.select(" V4 "))
-        assertSame(PoTokenWebView4, selectFactory())
+        assertTrue(PoTokenGeneratorSwitch.select(" LEGACY "))
+        assertSame(PoTokenWebView, selectFactory())
     }
 }
