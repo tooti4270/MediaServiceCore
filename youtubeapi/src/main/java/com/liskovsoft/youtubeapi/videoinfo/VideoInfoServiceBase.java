@@ -161,9 +161,16 @@ public abstract class VideoInfoServiceBase {
             }
 
             // A web-family client may require its own platform-valid streaming/GVS token on the
-            // manifest URL. Never synthesize one for Android/TV/iOS: BotGuard tokens are Web-only
-            // and cannot attest those platforms (Android/iOS require DroidGuard/iOSGuard).
-            String manifestPot = PoTokenGate.getPoToken(videoInfo.getClient());
+            // manifest URL. Never synthesize one for Android/iOS: Web BotGuard tokens cannot
+            // attest those platforms (they require DroidGuard/iOSGuard). The TV client is the
+            // exception since live-pot-phase1: it presents its own living room token.
+            // NEWTUBE(live-pot-phase1): pass the videoId (ANALYSIS.md section 3, change 3), so a
+            // web-family manifest carries the CONTENT-bound token - the html5_generate_content
+            // _po_token shape the port plan specifies - instead of the visitor-bound session
+            // token. The gate still decides per client: token-free clients (VISIONOS,
+            // ANDROID_VR) get null here as before, and the TV client's session token is
+            // video-independent, so its manifest is unchanged by the extra argument.
+            String manifestPot = PoTokenGate.getPoToken(videoInfo.getClient(), videoId);
             videoInfo.appendPotToManifestUrls(manifestPot);
             Log.d(TAG, "Live manifest pot: " + (manifestPot != null ? "applied" : "unavailable"));
         }
