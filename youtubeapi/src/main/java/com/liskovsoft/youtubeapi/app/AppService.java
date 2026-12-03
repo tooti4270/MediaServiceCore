@@ -7,6 +7,8 @@ import androidx.annotation.Nullable;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
+import com.liskovsoft.youtubeapi.app.models.AppInfo;
+import com.liskovsoft.youtubeapi.app.models.TvConfig;
 import com.liskovsoft.youtubeapi.app.playerdata.PlayerDataExtractor;
 import com.liskovsoft.youtubeapi.auth.V1.AuthApi;
 
@@ -223,6 +225,21 @@ public class AppService {
      */
     public String getVisitorData() {
         return mAppServiceInt.getVisitorData();
+    }
+
+    /**
+     * NEWTUBE(live-pot-phase1): the /tv page info behind a user agent (upstream exposes the same
+     * call). TvPoTokenProvider reads the living room PO-token id and the visitor data from it -
+     * both must come from the same page fetch, which the cached implementation in
+     * AppServiceIntCached provides.
+     */
+    public AppInfo getAppInfo(String userAgent) {
+        return mAppServiceInt.getAppInfo(userAgent);
+    }
+
+    /** NEWTUBE(live-pot-phase1): see {@link AppServiceInt#getTvConfig()}. */
+    public TvConfig getTvConfig() {
+        return mAppServiceInt.getTvConfig();
     }
 
     public void invalidateCache() {

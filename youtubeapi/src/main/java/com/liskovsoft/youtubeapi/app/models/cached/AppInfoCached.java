@@ -14,12 +14,22 @@ public class AppInfoCached extends AppInfo {
     // 10h refresh window (mobile fast-start) instead of paying the youtube.com round-trip again.
     // Serialized as an extra trailing field: specs persisted by older builds parse to 0 (= stale).
     private final long mTimestampMs;
+    // NEWTUBE(live-pot-phase1): the living room PO-token id of the fetched page, serialized as a
+    // trailing field after the timestamp: specs persisted by older builds parse it as null (the
+    // TV token provider then re-reads it from a fresh fetch instead of a stale cache entry).
+    private final String mLivingRoomPoTokenId;
 
     private AppInfoCached(String playerUrl, String clientUrl, String visitorData, long timestampMs) {
+        this(playerUrl, clientUrl, visitorData, timestampMs, null);
+    }
+
+    private AppInfoCached(String playerUrl, String clientUrl, String visitorData, long timestampMs,
+                          String livingRoomPoTokenId) {
         mPlayerUrl = playerUrl;
         mClientUrl = clientUrl;
         mVisitorData = visitorData;
         mTimestampMs = timestampMs;
+        mLivingRoomPoTokenId = livingRoomPoTokenId;
     }
 
     public static AppInfoCached fromString(String spec) {
@@ -33,8 +43,9 @@ public class AppInfoCached extends AppInfo {
         String clientUrl = Helpers.parseStr(split, 1);
         String visitorData = Helpers.parseStr(split, 2);
         long timestampMs = Helpers.parseLong(split, 3);
+        String livingRoomPoTokenId = Helpers.parseStr(split, 4);
 
-        return new AppInfoCached(playerUrl, clientUrl, visitorData, timestampMs);
+        return new AppInfoCached(playerUrl, clientUrl, visitorData, timestampMs, livingRoomPoTokenId);
     }
 
     public static AppInfoCached from(AppInfo appInfo) {
@@ -43,13 +54,13 @@ public class AppInfoCached extends AppInfo {
         }
 
         return new AppInfoCached(appInfo.getPlayerUrl(), appInfo.getClientUrl(), appInfo.getVisitorData(),
-                System.currentTimeMillis());
+                System.currentTimeMillis(), appInfo.getLivingRoomPoTokenId());
     }
 
     @NonNull
     @Override
     public String toString() {
-        return Helpers.merge(DELIM, mPlayerUrl, mClientUrl, mVisitorData, mTimestampMs);
+        return Helpers.merge(DELIM, mPlayerUrl, mClientUrl, mVisitorData, mTimestampMs, mLivingRoomPoTokenId);
     }
 
     public long getTimestampMs() {
@@ -69,6 +80,11 @@ public class AppInfoCached extends AppInfo {
     @Override
     public String getVisitorData() {
         return mVisitorData;
+    }
+
+    @Override
+    public String getLivingRoomPoTokenId() {
+        return mLivingRoomPoTokenId;
     }
 
     public boolean validate() {

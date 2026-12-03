@@ -3,6 +3,7 @@ package com.liskovsoft.youtubeapi.app;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.youtubeapi.app.models.AppInfo;
 import com.liskovsoft.youtubeapi.app.models.ClientData;
+import com.liskovsoft.youtubeapi.app.models.TvConfig;
 import com.liskovsoft.youtubeapi.app.playerdata.PlayerDataExtractor;
 import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders;
 import com.liskovsoft.googlecommon.common.helpers.RetrofitHelper;
@@ -99,6 +100,16 @@ public class AppServiceInt {
         }
 
         return null;
+    }
+
+    /**
+     * NEWTUBE(live-pot-phase1): the tv_config document (BotGuard request key and challenge of the
+     * living room client), ported from upstream's AppServiceCore.getTvConfig for the TV PO-token
+     * subsystem. Not cached here: TvPoTokenProvider calls it once per TV generator build.
+     */
+    public TvConfig getTvConfig() {
+        Call<TvConfig> wrapper = mAppApi.getTvConfig();
+        return RetrofitHelper.get(wrapper);
     }
 
     public PlayerDataExtractor getPlayerDataExtractor(String playerUrl) {
