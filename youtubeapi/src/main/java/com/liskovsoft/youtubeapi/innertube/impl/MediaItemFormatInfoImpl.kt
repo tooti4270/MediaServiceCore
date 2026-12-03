@@ -172,7 +172,7 @@ internal data class MediaItemFormatInfoImpl(private val playerResult: PlayerResu
 
     override fun containsSabrFormats() = containsAdaptiveVideoFormats() && getAdaptiveFormats()?.firstOrNull()?.getFormatType() == MediaFormat.FORMAT_TYPE_SABR
 
-    override fun containsDashFormats() = containsAdaptiveVideoFormats() && getAdaptiveFormats()?.firstOrNull()?.getFormatType() == MediaFormat.FORMAT_TYPE_DASH
+    override fun containsDashFormats() = containsAdaptiveVideoFormats() && !isDashLiveBroken() && getAdaptiveFormats()?.firstOrNull()?.getFormatType() == MediaFormat.FORMAT_TYPE_DASH
 
     private fun containsAdaptiveVideoFormats() = _containsAdaptiveVideoFormats
 
@@ -231,7 +231,16 @@ internal data class MediaItemFormatInfoImpl(private val playerResult: PlayerResu
         return YouTubeMediaItemStoryboard.from(storyboard)
     }
 
-    override fun isUnplayable() = _isUnplayable
+    override fun isUnplayable() = _isUnplayable || isLiveBroken()
+
+    // NEWTUBE(live-sabr-phase2): upstream's classification. Their isLiveBroken() also spares the
+    // stream when a SABR-live-enabled preference is on; this fork has no such preference and no
+    // SABR live player route, so it collapses to isDashLiveBroken(). No manifest scoping here
+    // (unlike YouTubeMediaItemFormatInfo): this stack's Player always probes dash info for a
+    // live, so a zero start time means the probe failed.
+    private fun isLiveBroken() = isDashLiveBroken()
+
+    private fun isDashLiveBroken() = isLive() && _startTimeMs == 0L
 
     override fun isSynced() = _isSynced
 

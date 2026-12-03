@@ -16,16 +16,20 @@ import com.liskovsoft.youtubeapi.videoinfo.models.VideoUrlHolder;
 import com.liskovsoft.youtubeapi.videoinfo.models.DashInfo;
 import com.liskovsoft.youtubeapi.videoinfo.models.DashInfoContent;
 import com.liskovsoft.youtubeapi.videoinfo.models.DashInfoHeaders;
+import com.liskovsoft.youtubeapi.videoinfo.models.DashInfoSabr;
 import com.liskovsoft.youtubeapi.videoinfo.models.DashInfoUrl;
 import com.liskovsoft.youtubeapi.videoinfo.models.VideoInfo;
 import com.liskovsoft.youtubeapi.videoinfo.models.VodDelivery;
 import com.liskovsoft.youtubeapi.videoinfo.models.formats.AdaptiveVideoFormat;
 import com.liskovsoft.youtubeapi.videoinfo.models.formats.VideoFormat;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 import kotlin.Pair;
+
+import retrofit2.Response;
 
 public abstract class VideoInfoServiceBase {
     private static final String TAG = VideoInfoServiceBase.class.getSimpleName();
@@ -446,7 +450,15 @@ public abstract class VideoInfoServiceBase {
 
         // Range doesn't work???
         //return RetrofitHelper.getHeaders(mFileApi.getHeaders(url + SMALL_RANGE));
-        return new DashInfoHeaders(RetrofitHelper.getHeaders(mFileApi.getHeaders(url)));
+        // NEWTUBE(live-sabr-phase2): upstream's shape: the response itself, so a refusal is seen
+        // as one (see FormatUrlRefusedException) instead of as headers that don't parse.
+        Response<Void> response = RetrofitHelper.getResponse(mFileApi.getHeaders(url));
+
+        if (response != null && response.code() == 403) {
+            throw new FormatUrlRefusedException(response.code());
+        }
+
+        return new DashInfoHeaders(response != null ? response.headers() : null);
     }
 
     private DashInfo getDashInfo(VideoInfo videoInfo) {
@@ -471,8 +483,15 @@ public abstract class VideoInfoServiceBase {
             return null;
         }
 
+        // Only the SABR URL: its stream tells the head (see SabrLiveHead)
+        if (format.getUrl() == null) {
+            return getDashInfoSabr(videoInfo, format);
+        }
+
         try {
             return getDashInfoHeaders(format.getUrl());
+        } catch (FormatUrlRefusedException ex) {
+            return getDashInfoRefused(videoInfo, format);
         } catch (ArithmeticException | NumberFormatException | IllegalStateException ex) {
             try {
                 return getDashInfoUrl(format.getUrl());
@@ -481,6 +500,56 @@ public abstract class VideoInfoServiceBase {
                 return getDashInfoContent(format.getUrl());
             }
         }
+    }
+
+    /**
+     * The format URLs are refused (see FormatUrlRefusedException): the SABR URL's head, and the answer is played from it alone. Before,
+     * the head was asked again (the same 403), the answer was taken for one with nothing to play, and the next client's was fetched
+     * (VISIONOS, 3-6 s more to start, a message, and 2 of 4 such streams not started in 15 s).
+     *
+     * @return null when the SABR URL doesn't tell it either: then as before
+     */
+    @Nullable
+    private DashInfo getDashInfoRefused(VideoInfo videoInfo, AdaptiveVideoFormat audio) {
+        DashInfo info = getDashInfoSabr(videoInfo, audio);
+
+        if (info != null) {
+            Log.d(TAG, "Format URLs refused, played from the SABR URL");
+
+            for (AdaptiveVideoFormat format : videoInfo.getAdaptiveFormats()) {
+                format.clearUrl();
+            }
+        }
+
+        return info;
+    }
+
+    @Nullable
+    private DashInfo getDashInfoSabr(VideoInfo videoInfo, AdaptiveVideoFormat audio) {
+        SabrLiveHead.Source source = SabrLiveHead.getSource();
+        String sabrUrl = videoInfo.getServerAbrStreamingUrl();
+        String ustreamerConfig = videoInfo.getVideoPlaybackUstreamerConfig();
+
+        if (source == null || sabrUrl == null || ustreamerConfig == null || videoInfo.getClient() == null) {
+            return null;
+        }
+
+        AdaptiveVideoFormat video = getSmallestVideo(videoInfo);
+
+        try {
+            SabrLiveHead head = source.fetch(sabrUrl, ustreamerConfig, videoInfo.getPoToken(), videoInfo.getClient(), toSabrFormat(audio),
+                    video != null ? toSabrFormat(video) : null);
+            Log.d(TAG, "SABR live %s", head);
+            return head != null ? new DashInfoSabr(head) : null;
+        } catch (IOException | RuntimeException e) {
+            // The probe never fails the fetch: without the head, the answer is as before (another client's is fetched)
+            Log.e(TAG, "SABR live head: %s", e.getMessage());
+            return null;
+        }
+    }
+
+    private static SabrLiveHead.Format toSabrFormat(AdaptiveVideoFormat format) {
+        return new SabrLiveHead.Format(format.getITag(), Helpers.parseLong(format.getLastModified()), format.getXtags(), format.getBitrate());
     }
 
     private AdaptiveVideoFormat getSmallestAudio(VideoInfo videoInfo) {

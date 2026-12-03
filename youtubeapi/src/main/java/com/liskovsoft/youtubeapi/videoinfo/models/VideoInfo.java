@@ -28,6 +28,8 @@ public class VideoInfo {
     private static final String STATUS_LOGIN_REQUIRED = "LOGIN_REQUIRED";
     private static final String STATUS_AGE_CHECK_REQUIRED = "AGE_CHECK_REQUIRED";
     private static final String STATUS_AGE_VERIFICATION_REQUIRED = "AGE_VERIFICATION_REQUIRED";
+    // NEWTUBE(live-sabr-phase2): named cause for getUnplayableCause(), as upstream.
+    public static final String UNPLAYABLE_POST_LIVE_SABR_ONLY = "post_live_sabr_only";
     private static final String STATUS_CONTENT_CHECK_REQUIRED = "CONTENT_CHECK_REQUIRED";
 
     @JsonPath("$.streamingData.formats[*]")
@@ -267,9 +269,45 @@ public class VideoInfo {
 
     public boolean isUnplayable() {
         // NEWTUBE(delivery): VodDelivery - a SABR-only answer may still play over its HLS manifest.
+        // NEWTUBE(live-sabr-phase2): isPostLiveSabrOnly as upstream's standalone clause (it also
+        // catches the mixed shape the broken-formats clause misses), and the same clause now also
+        // spares an answer whose live head the SABR stream can still tell (SabrLiveCapability).
         return isUnknownRestricted() || isVisibilityRestricted() || isAgeRestricted()
+                || isPostLiveSabrOnly()
                 || (isAdaptiveFormatsBroken() && !SabrVodCapability.accepts(this)
+                        && !SabrLiveCapability.accepts(this)
                         && !VodDelivery.acceptsHls(this));
+    }
+
+    /**
+     * A stream that has ended: the SABR URL is all there is (only some clients are answered with
+     * plain URLs after the end, e.g. TV and WEB, and only up to some hours past it), and a player
+     * response holds no index to seek it by (see MediaItemFormatInfo#getSeekableRanges).
+     * <br/>
+     * NEWTUBE(live-sabr-phase2): upstream reads its own isLiveContent(); this fork keeps live
+     * content on VideoDetails, so it is read from there.
+     */
+    private boolean isPostLiveSabrOnly() {
+        if (isLive() || getVideoDetails() == null || !getVideoDetails().isLiveContent()
+                || mAdaptiveFormats == null || mAdaptiveFormats.isEmpty()) {
+            return false;
+        }
+
+        AdaptiveVideoFormat format = mAdaptiveFormats.get(0);
+        return format.isBroken() && format.getIndex() == null;
+    }
+
+    /**
+     * Why {@link #isUnplayable()}, for a caller telling causes apart, or null when it isn't
+     * unplayable, or is for a playability status (those the status itself names).
+     */
+    @Nullable
+    public String getUnplayableCause() {
+        if (isUnknownRestricted() || isVisibilityRestricted() || isAgeRestricted()) {
+            return null;
+        }
+
+        return isPostLiveSabrOnly() ? UNPLAYABLE_POST_LIVE_SABR_ONLY : null;
     }
 
     /**
@@ -360,7 +398,7 @@ public class VideoInfo {
     }
 
     public boolean containsAdaptiveVideoInfo() {
-        if (getAdaptiveFormats() == null || isAdaptiveFormatsBroken()) {
+        if (getAdaptiveFormats() == null || isPostLiveSabrOnly() || isAdaptiveFormatsBroken()) {
             return false;
         }
 

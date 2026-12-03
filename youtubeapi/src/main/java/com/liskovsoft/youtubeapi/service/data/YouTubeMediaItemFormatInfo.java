@@ -103,8 +103,12 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
             // consults the same capability) with nothing for the player to open. Measured on the
             // Pixel 9 on 2026-09-08: an IOS response (23 formats, 0 with URLs, SABR endpoint
             // present) reached the player as dash=0/sabr=n and no source was ever built.
+            // NEWTUBE(live-sabr-phase2): the same for a live answer only the SABR stream can
+            // tell the head of (see SabrLiveCapability): without publishing its formats, the
+            // dash info fetched from the head has nothing to describe.
             formatInfo.mContainsAdaptiveVideoFormats = videoInfo.containsAdaptiveVideoInfo()
-                    || com.liskovsoft.youtubeapi.videoinfo.models.SabrVodCapability.accepts(videoInfo);
+                    || com.liskovsoft.youtubeapi.videoinfo.models.SabrVodCapability.accepts(videoInfo)
+                    || com.liskovsoft.youtubeapi.videoinfo.models.SabrLiveCapability.accepts(videoInfo);
 
             formatInfo.mAdaptiveFormats = new ArrayList<>();
 
@@ -281,7 +285,30 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
 
     @Override
     public boolean containsDashFormats() {
-        return mContainsAdaptiveVideoFormats && mAdaptiveFormats.get(0).getFormatType() == MediaFormat.FORMAT_TYPE_DASH;
+        return mContainsAdaptiveVideoFormats && !isDashLiveBroken() && mAdaptiveFormats.get(0).getFormatType() == MediaFormat.FORMAT_TYPE_DASH;
+    }
+
+    /**
+     * A live stream is broken when no dash info could be had for it: its start time is missing.
+     * <br/>
+     * NEWTUBE(live-sabr-phase2): upstream's form, scoped to this fork. Upstream always probes
+     * dash info for a live answer, so a zero start time there means the probe failed. This fork
+     * deliberately skips the probe when the answer carries a manifest (see
+     * VideoInfoServiceBase#setSkipLiveDashInfoWithManifest), and a manifest live legitimately
+     * has a zero start time - so a manifest answer is never "broken" here.
+     */
+    private boolean isDashLiveBroken() {
+        return isLive() && getStartTimeMs() == 0 && mDashManifestUrl == null && mHlsManifestUrl == null;
+    }
+
+    /**
+     * NEWTUBE(live-sabr-phase2): upstream's isLiveBroken() also spares the stream when its SABR
+     * live playback is enabled (their app has a SABR live player route). MeeTube has none -
+     * its SABR source excludes live - so here a dash-broken live stays broken; the SABR head
+     * itself runs inside the dash info fetch, before this is consulted.
+     */
+    private boolean isLiveBroken() {
+        return isDashLiveBroken();
     }
     
     private boolean containsAdaptiveVideoFormats() {
@@ -397,7 +424,7 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
 
     @Override
     public boolean isUnplayable() {
-        return mIsUnplayable;
+        return mIsUnplayable || isLiveBroken();
     }
 
     @Override
