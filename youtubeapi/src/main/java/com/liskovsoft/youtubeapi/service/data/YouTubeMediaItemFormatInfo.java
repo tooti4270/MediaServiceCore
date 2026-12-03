@@ -55,6 +55,9 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
     private long mStartTimeMs;
     private int mStartSegmentNum;
     private int mSegmentDurationUs;
+    // NEWTUBE(live-sabr-phase2): measured start segment media time, -1 until a dash info source
+    // that can measure it has run (see VideoInfo.getStartSegmentTimeUs()).
+    private long mStartSegmentTimeUs = -1;
     private boolean mHasExtendedHlsFormats;
     private float mLoudnessDb;
     private Float mAudioLoudnessDb;
@@ -156,6 +159,7 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
         formatInfo.mStartTimeMs = videoInfo.getStartTimeMs();
         formatInfo.mStartSegmentNum = videoInfo.getStartSegmentNum();
         formatInfo.mSegmentDurationUs = videoInfo.getSegmentDurationUs();
+        formatInfo.mStartSegmentTimeUs = videoInfo.getStartSegmentTimeUs();
         formatInfo.mHasExtendedHlsFormats = videoInfo.hasExtendedHlsFormats();
         formatInfo.mLoudnessDb = videoInfo.getLoudnessDb();
         formatInfo.mAudioLoudnessDb = videoInfo.getAudioLoudnessDb(); // NEWTUBE(loudness)
@@ -449,6 +453,11 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
     @Override
     public int getSegmentDurationUs() {
         return mSegmentDurationUs;
+    }
+
+    @Override
+    public long getStartSegmentTimeUs() {
+        return mStartSegmentTimeUs;
     }
 
     @Override

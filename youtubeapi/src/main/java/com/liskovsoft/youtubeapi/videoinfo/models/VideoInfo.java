@@ -148,6 +148,9 @@ public class VideoInfo {
     private long mStartTimeMs;
     private int mStartSegmentNum;
     private int mSegmentDurationUs;
+    // NEWTUBE(live-sabr-phase2): the start segment's measured media time (see DashInfo), -1 until
+    // a dash info source that can measure it has synced.
+    private long mStartSegmentTimeUs = -1;
     private boolean mIsStreamSeekable;
     private List<CaptionTrack> mMergedCaptionTracks;
     private boolean mIsAuth;
@@ -479,6 +482,14 @@ public class VideoInfo {
         return mSegmentDurationUs;
     }
 
+    /**
+     * The start segment's media time in microseconds as measured by the dash info source, or -1
+     * when it could not measure it (see {@link DashInfo#getStartSegmentTimeUs()}).
+     */
+    public long getStartSegmentTimeUs() {
+        return mStartSegmentTimeUs;
+    }
+
     public float getLoudnessDb() {
         return mLoudnessDb;
     }
@@ -530,6 +541,7 @@ public class VideoInfo {
         mSegmentDurationUs = dashInfo.getSegmentDurationUs();
         mStartTimeMs = dashInfo.getStartTimeMs();
         mStartSegmentNum = dashInfo.getStartSegmentNum();
+        mStartSegmentTimeUs = dashInfo.getStartSegmentTimeUs();
         mIsStreamSeekable = dashInfo.isSeekable();
     }
 

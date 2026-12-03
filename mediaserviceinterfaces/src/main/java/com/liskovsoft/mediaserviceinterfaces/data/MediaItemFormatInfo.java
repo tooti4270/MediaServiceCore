@@ -78,6 +78,13 @@ public interface MediaItemFormatInfo extends FormatInfoProvision {
      */
     int getStartSegmentNum();
     /**
+     * NEWTUBE(live-sabr-phase2): the start segment's media time in microseconds, measured by the
+     * dash info source rather than estimated as segment number x segment duration. -1 when the
+     * source could not measure it; a default (rather than upstream's abstract method) so this
+     * fork's other implementors keep compiling unchanged.
+     */
+    default long getStartSegmentTimeUs() { return -1; }
+    /**
      * Precise segment duration.<br/>
      * Used inside live streams
      */

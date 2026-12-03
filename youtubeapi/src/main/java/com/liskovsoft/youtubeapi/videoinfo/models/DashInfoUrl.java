@@ -86,6 +86,11 @@ public class DashInfoUrl implements DashInfo {
     }
 
     @Override
+    public long getStartSegmentTimeUs() {
+        return -1; // not measurable from an MPD: the segment count there is only estimated
+    }
+
+    @Override
     public boolean isSeekable() {
         return getEarliestMediaSequenceNum() == getSequenceStartNumber();
     }
